@@ -6,6 +6,9 @@ import Promise from "bluebird";
 import codeCoverageTask from "@cypress/code-coverage/task";
 import { defineConfig } from "cypress";
 import viteConfig from "./vite.cypress.config.ts";
+import { plugin as cypressGrepPlugin } from "@cypress/grep/plugin";
+import { applyEnvironment } from "./cypress/plugins/environment";
+import { graphqlSchemaTasks } from "./cypress/plugins/graphql-schema";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -74,6 +77,11 @@ export default defineConfig({
     experimentalRunAllSpecs: true,
     experimentalStudio: true,
     setupNodeEvents(on, config) {
+      // Environment settings (cypress/config/environments/<TEST_ENV>.json) and tag scoping
+      // must run before the grep plugin reads config.expose.grepTags.
+      applyEnvironment(config);
+      cypressGrepPlugin(config);
+
       const testDataApiEndpoint = `${config.expose.apiUrl}/testData`;
 
       const queryDatabase = ({ entity, query }, callback) => {
@@ -86,6 +94,7 @@ export default defineConfig({
       };
 
       on("task", {
+        ...graphqlSchemaTasks,
         async "db:seed"() {
           // seed database with test data
           const { data } = await axios.post(`${testDataApiEndpoint}/seed`);

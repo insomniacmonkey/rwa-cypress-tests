@@ -1,0 +1,14 @@
+{
+  "name": "dev",
+  "configured": false,
+  "note": "Placeholder. Fill in baseUrl/apiUrl and confirm capabilities with the team before running against dev.",
+  "baseUrl": "https://dev.example.invalid",
+  "apiUrl": "https://api.dev.example.invalid",
+  "capabilities": {
+    "allowWrites": false,
+    "allowMoneyMovement": false,
+    "canResetData": false,
+    "graphqlIntrospection": false,
+    "selfServeTestUsers": false
+  }
+}
