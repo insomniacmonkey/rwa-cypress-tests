@@ -1,0 +1,14 @@
+{
+  "name": "test",
+  "configured": false,
+  "note": "Placeholder. Fill in baseUrl/apiUrl and confirm capabilities with the team before running against test.",
+  "baseUrl": "https://test.example.invalid",
+  "apiUrl": "https://api.test.example.invalid",
+  "capabilities": {
+    "allowWrites": false,
+    "allowMoneyMovement": false,
+    "canResetData": false,
+    "graphqlIntrospection": false,
+    "selfServeTestUsers": false
+  }
+}

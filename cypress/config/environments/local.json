@@ -1,0 +1,13 @@
+{
+  "name": "local",
+  "configured": true,
+  "baseUrl": "http://localhost:3000",
+  "apiUrl": "http://localhost:3001",
+  "capabilities": {
+    "allowWrites": true,
+    "allowMoneyMovement": true,
+    "canResetData": true,
+    "graphqlIntrospection": true,
+    "selfServeTestUsers": true
+  }
+}

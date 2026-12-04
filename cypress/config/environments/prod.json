@@ -1,0 +1,14 @@
+{
+  "name": "prod",
+  "configured": false,
+  "note": "Placeholder. Fill in baseUrl/apiUrl and confirm capabilities with the team before running against prod.",
+  "baseUrl": "https://prod.example.invalid",
+  "apiUrl": "https://api.prod.example.invalid",
+  "capabilities": {
+    "allowWrites": false,
+    "allowMoneyMovement": false,
+    "canResetData": false,
+    "graphqlIntrospection": false,
+    "selfServeTestUsers": false
+  }
+}

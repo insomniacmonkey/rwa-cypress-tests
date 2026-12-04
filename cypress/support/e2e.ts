@@ -3,6 +3,10 @@ import "@cypress/code-coverage/support";
 import "./commands";
 import { isMobile } from "./utils";
 
+// Tag filtering (@cypress/grep). Loaded with require: see cypress/grep-tags.d.ts for why.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+require("@cypress/grep").register();
+
 beforeEach(() => {
   // cy.intercept middleware to remove 'if-none-match' headers from all requests
   // to prevent the server from returning cached responses of API requests

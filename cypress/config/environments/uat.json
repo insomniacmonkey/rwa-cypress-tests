@@ -1,0 +1,14 @@
+{
+  "name": "uat",
+  "configured": false,
+  "note": "Placeholder. Fill in baseUrl/apiUrl and confirm capabilities with the team before running against uat.",
+  "baseUrl": "https://uat.example.invalid",
+  "apiUrl": "https://api.uat.example.invalid",
+  "capabilities": {
+    "allowWrites": false,
+    "allowMoneyMovement": false,
+    "canResetData": false,
+    "graphqlIntrospection": false,
+    "selfServeTestUsers": false
+  }
+}

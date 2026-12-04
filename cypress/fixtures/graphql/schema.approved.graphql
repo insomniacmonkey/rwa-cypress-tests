@@ -1,0 +1,24 @@
+# Approved GraphQL contract for POST /graphql.
+# The schema contract test (API-GQL-01) fails on any BREAKING change against this file.
+# Changing the API on purpose? Update this file in the same pull request so reviewers see the diff.
+
+type BankAccount {
+  accountNumber: String
+  bankName: String
+  createdAt: String
+  id: ID!
+  isDeleted: Boolean
+  modifiedAt: String
+  routingNumber: String
+  userId: String
+  uuid: String
+}
+
+type Mutation {
+  createBankAccount(accountNumber: String!, bankName: String!, routingNumber: String!): BankAccount
+  deleteBankAccount(id: ID!): Boolean
+}
+
+type Query {
+  listBankAccount: [BankAccount!]
+}
