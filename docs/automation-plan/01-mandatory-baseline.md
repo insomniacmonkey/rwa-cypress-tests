@@ -1,0 +1,70 @@
+# Mandatory Baseline
+
+This is the **minimum** that must be delivered. Everything here is **mandatory**, including the items the brief labels "Bonus". The full plans go well beyond it.
+
+Each line names the planned test(s) that satisfy it, so nothing can be missed. Tick a box when its test is written **and passing, or failing for a logged defect**.
+
+---
+
+## Part 2 · GraphQL API tests (in Cypress, same runner and config as the UI)
+
+### Required
+- [ ] **Explore the schema first.**
+  - Done 2026-12-04: introspection + `backend/graphql/schema.graphql`; see [API plan §1](02-api-plan.md#1-what-the-api-looks-like-explored-2026-12-04).
+- [ ] **Schema validation**: at least one contract test that would catch a breaking change. → **API-GQL-01** (+ API-GQL-02)
+  - [ ] State **how the schema was obtained**: the live introspection query via `cy.request`, plus the repo's `schema.graphql` file.
+  - [ ] State **what it catches**: removed or renamed operations and fields, changed types, nullability changes that break clients, new required arguments.
+  - [ ] State **what it doesn't catch**: behavior, authorization, data formats.
+- [ ] **Happy path with shape checks**: types, required fields and nullability, not just "200".
+  - [ ] Query → **API-GQL-03** (`listBankAccount`)
+  - [ ] Mutation → **API-GQL-04** (`createBankAccount`)
+  - [ ] Safe to run repeatedly: fresh throwaway user per test (soft delete means real cleanup isn't possible; isolation makes it unnecessary).
+- [ ] **Edge or error conditions**: at least two; **all four are planned**, each stating expected vs actual:
+  - [ ] No session → **API-GQL-07** (actual ≠ expected: DEF-07)
+  - [ ] Invalid field → **API-GQL-08** (matches)
+  - [ ] Missing required arguments → **API-GQL-09** (matches)
+  - [ ] Invalid values → **API-GQL-10** (type error matches; format rules missing: DEF-08)
+
+### Bonus (treated as mandatory)
+- [ ] **One user seeing or changing another's data** → **API-GQL-06** (can't see: expected to pass) and **API-GQL-12** (can delete: DEF-03)
+- [ ] **What delete actually does, and whether the list reflects it** → **API-GQL-05** (soft delete, still listed with `isDeleted: true`) + **API-GQL-13**
+- [ ] **Security / reliability note with evidence** → [defects-and-concerns.md](../defects/defects-and-concerns.md): DEF-02, DEF-07, CON-01–04, backed by API-SEC-01, 08–11
+
+---
+
+## Part 3 · UI tests (in Cypress)
+
+### Required
+- [ ] **Core journey**: sign in → add bank account **through the UI** → send a payment to another user → verify where the app shows it (Mine feed, transaction detail, drawer balance). → **UI-CORE-01**
+- [ ] **Failed sign-in** → **UI-AUTH-01**
+- [ ] **Session reuse with `cy.session`** → **UI-AUTH-02** (used by every non-auth UI test)
+- [ ] **GraphQL network control** with `cy.intercept` on `/graphql`, saying what the UI *should* do in each case:
+  - [ ] Alias by operation name + assert what the UI sent → **UI-GQL-01**
+  - [ ] Forced GraphQL error (200 + `errors` array) + assert what the UI shows → **UI-GQL-02** (DEF-10)
+  - [ ] Forced network failure + assert what the UI shows → **UI-GQL-03** (DEF-10)
+- [ ] **Cross-layer check** → **UI-XL-01** (UI → GraphQL); also UI-XL-02, 03, 04
+- [ ] **Stable, independent tests**:
+  - [ ] Locators are `data-test` or role-based only (lint-enforced)
+  - [ ] Retry-ability instead of fixed waits: no `cy.wait(ms)` (lint-enforced)
+  - [ ] A clear test-data strategy ([infrastructure §5](04-infrastructure.md#5-test-data-strategy))
+  - [ ] Each test runs on its own and in any order (`it.only` check + nightly shuffled run)
+  - [ ] **README explains how data is controlled and reset**
+
+### Bonus (treated as mandatory)
+- [ ] **Accessibility**:
+  - [ ] Automated axe scan on a key page → **UI-A11Y-01**
+  - [ ] One keyboard-only path through a core flow → **UI-A11Y-02**
+- [ ] **Custom commands / helper layer**, and **where we stop abstracting** → [UI plan §5](03-ui-plan.md#5-helper-layer-and-where-we-stop-abstracting)
+- [ ] **Seed state through the API** (`cy.request`) so UI tests stay fast → every UI test's setup
+
+---
+
+## Also mandatory (from this project's own requirements)
+- [ ] **Defects and concerns list**, kept up to date → [defects-and-concerns.md](../defects/defects-and-concerns.md)
+- [ ] **API first**, then UI
+- [ ] **Full end-to-end system runs through the API** → API-E2E-01 to 09
+- [ ] **Tags** for layer, suite, feature, environment and status; runnable as sets → [infrastructure §2](04-infrastructure.md#2-tags)
+- [ ] **Multi-environment ready**: local, dev, test, uat, prod settings files; only `@local` used today → [infrastructure §3](04-infrastructure.md#3-environments)
+- [ ] **Runs locally in Docker with one command** → [infrastructure §4](04-infrastructure.md#4-running-locally-with-docker-the-easy-path)
+- [ ] **GitHub Actions**: manual runs choosing environment, suite, tags and shards → [infrastructure §6](04-infrastructure.md#6-github-actions)
+- [ ] **UI sharding with measured run times and container sizing** → [infrastructure §7](04-infrastructure.md#7-sharding-workers-and-container-sizing-ui)

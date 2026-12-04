@@ -1,0 +1,158 @@
+# Defects and Concerns
+
+A running list of problems found in the Cypress Real World App. Each one gets a test that proves it; see the [automation plan](../automation-plan/README.md).
+
+**Last updated:** 2026-12-04
+
+### How to read this
+
+| Column | Meaning |
+|---|---|
+| **ID** | `DEF-##` is a defect (the app does something wrong). `CON-##` is a concern (a risk or design question, not clearly a bug). |
+| **Severity** | 🔴 High: money, security or data exposure · 🟠 Medium: wrong behavior with a workaround · 🟡 Low: minor or cosmetic |
+| **Evidence** | **Live**: seen in the running app (local, 2026-12-04, read-only requests) · **Code**: read in the source, not yet run · **Predicted**: expected from the code, needs a test to confirm |
+| **Test** | The planned test that will prove it (IDs from the API and UI plans) |
+| **Status** | Open · Confirmed by test · Fixed · Won't fix |
+
+Tests for open defects assert the **correct** behavior and carry the tag `@known-defect`. They're kept out of blocking runs until the defect is fixed, then the tag comes off.
+
+---
+
+## Summary
+
+| ID | Title | Severity | Evidence | Test | Status |
+|---|---|---|---|---|---|
+| DEF-01 | Rejecting a money request still moves the money | 🔴 | Code | API-E2E-04, UI-D6 | Open |
+| DEF-02 | Any signed-in user can read every user's password hash, email, phone and balance | 🔴 | Live | API-SEC-01 | Open |
+| DEF-03 | Any signed-in user can delete another user's bank account | 🔴 | Code | API-GQL-12 | Open |
+| DEF-04 | Any signed-in user can edit another user's profile, balance or password | 🔴 | Code | API-SEC-03 | Open |
+| DEF-05 | Sign-up accepts a starting balance chosen by the user | 🔴 | Code | API-SEC-04 | Open |
+| DEF-06 | Any signed-in user can open any transaction by ID, including private ones | 🔴 | Code | API-SEC-05 | Open |
+| DEF-07 | GraphQL with no session returns an internal error instead of "not signed in" | 🟠 | Live | API-GQL-07 | Open |
+| DEF-08 | The server accepts any bank account / routing number format | 🟠 | Code | API-GQL-10 | Open |
+| DEF-09 | Paying more than your balance silently withdraws from your bank | 🟠 | Code | API-E2E-05 | Open |
+| DEF-10 | The UI shows no error message when GraphQL or the network fails | 🟠 | Code / Predicted | UI-GQL-02, UI-GQL-03 | Open |
+| DEF-11 | Deleting a bank account that doesn't exist still returns `true` | 🟡 | Predicted | API-GQL-13 | Open |
+| DEF-12 | A failed profile save signs the user out | 🟡 | Code | UI-G1-04 | Open |
+| DEF-13 | Like and comment notifications always go to both people | 🟡 | Code | API-REST-L03 | Open |
+| CON-01 | GraphQL schema browsing, "Did you mean…?" hints and the Playground are all on | 🟠 | Live | API-SEC-08 | Open |
+| CON-02 | No limits on query size: 50 copies of one query in a single request accepted | 🟠 | Live | API-SEC-09 | Open |
+| CON-03 | Full bank account and routing numbers returned unmasked | 🟠 | Live | API-GQL-03 | Open |
+| CON-04 | The test-data endpoint (`/testData`) needs no sign-in | 🔴 if deployed | Live | API-SEC-10 | Open |
+| CON-05 | The frontend's API address is hard-coded to `http://localhost:<port>` | 🟠 | Code | n/a (infrastructure) | Open |
+| CON-06 | Session secret is hard-coded in source | 🟠 | Code | n/a (review) | Open |
+| CON-07 | Usernames may not be unique | 🟡 | Predicted | API-REST-U06 | Open |
+| CON-08 | `cypress.config.ts` still points at Cypress's own Cloud project (`projectId: "7s5okt"`) | 🟡 | Code | n/a (setup) | Open |
+| CON-09 | No way in the UI to add or remove friends | 🟡 | Code | n/a (product question) | Open |
+
+---
+
+## Details
+
+### DEF-01 · Rejecting a money request still moves the money 🔴
+- **Where:** `updateTransactionById` in `backend/database.ts`.
+- **What happens:** when someone answers a request, the code checks only that the transaction *is a request*. It never checks whether the answer was "accepted" or "rejected". On **reject**, the asked person is still debited, the requester credited, and the transaction marked complete.
+- **Expected:** reject → no money moves; the status shows it was declined.
+- **How to see it:** user A requests $10 from B → B rejects → B's balance has dropped by $10.
+
+### DEF-02 · Every user's password hash and personal data are exposed 🔴
+- **Where:** `GET /users`, `GET /users/search`, `POST /login`, `GET /checkAuth`.
+- **Live evidence:** signed in as a seeded user, `GET /users` returned for **every other user**: `password` (a bcrypt hash starting `$2a$10$`), `email`, `phoneNumber`, `balance`.
+- **Expected:** other users' records show only what the "pick someone to pay" list needs (name, username, avatar). Password hashes never leave the server.
+
+### DEF-03 · Deleting another user's bank account 🔴
+- **Where:** `deleteBankAccount` in `backend/graphql/resolvers/Mutation.ts`.
+- **What happens:** it deletes whatever ID it's given; there's no check that the account belongs to the caller.
+- **Expected:** an error such as "not found" or "forbidden", and the account untouched.
+
+### DEF-04 · Editing another user's profile, balance or password 🔴
+- **Where:** `PATCH /users/:userId` (`backend/user-routes.ts`) and `updateUserById`.
+- **What happens:**
+  - Unlike `GET /users/:userId`, the update has **no "is this you?" check**.
+  - The validator allows `balance` and `password`.
+  - `updateUserById` saves a password **without hashing it**, so the account can no longer sign in.
+- **Expected:** 401/403 for someone else's ID; `balance` not editable; passwords hashed or changed through a separate flow.
+
+### DEF-05 · Choosing your own starting balance at sign-up 🔴
+- **Where:** `POST /users` → `createUser` uses `Number(userDetails.balance) || 0`.
+- **What happens:** anyone can sign up with any balance and then pay real users.
+- **Expected:** new accounts always start at 0.
+- **Note for testing:** we'll use this locally to give test users money. It sits behind one helper (`api.createUser`) so it can be swapped out when this is fixed. See the infrastructure plan.
+
+### DEF-06 · Opening any transaction by ID 🔴
+- **Where:** `GET /transactions/:transactionId` → `getTransactionByIdForApi`; no owner or privacy check.
+- **Expected:** a private transaction can be opened only by its sender or receiver.
+
+### DEF-07 · GraphQL with no session returns an internal error 🟠
+- **Live evidence:** `ListBankAccount` with no cookie returned HTTP **200**, `data.listBankAccount: null`, and the message `TypeError: Cannot read properties of undefined (reading 'id')`.
+- **Expected:**
+  - Rejected *before* running, with a clear "not signed in" error, e.g. `extensions.code: "UNAUTHENTICATED"`.
+  - No internal error text in the response.
+
+### DEF-08 · No server-side check on bank account details 🟠
+- **Where:** `createBankAccount` (GraphQL) and the REST `isBankAccountValidator`. Both check only that the values are strings.
+- **What happens:** only the browser form enforces "9-digit routing number, 9–12 digit account number, bank name of 5+ characters". Anyone calling the API directly can save `"x"`.
+
+### DEF-09 · Overspending silently withdraws from the bank 🟠
+- **Where:** `debitPayAppBalance`.
+- **What happens:** paying more than your balance creates a bank-transfer withdrawal for the difference and sets your balance to 0, with no warning or confirmation in the UI.
+- **Status:** a product question as much as a defect; needs a product decision.
+
+### DEF-10 · The UI swallows errors 🟠
+- **Where:** `dataMachine.ts` and `bankAccountsMachine.ts`.
+- **What happens:**
+  - A failed request moves the machine to a "failure" state that shows nothing on screen.
+  - A GraphQL error that arrives with HTTP 200 is treated as **success**.
+    - On the list call, the data comes back `null`, so the UI acts as if you have no bank accounts. *Predicted:* the "Get started" setup dialog opens.
+    - On create and delete, the error is ignored.
+- **Expected:** a visible error message and a way to retry.
+
+### DEF-11 · Deleting a non-existent bank account returns `true` 🟡
+- **Where:** `deleteBankAccount` always returns `true`.
+
+### DEF-12 · A failed profile save signs the user out 🟡
+- **Where:** `authMachine` `updating` → on error → `unauthorized`.
+
+### DEF-13 · Notification condition is always true 🟡
+- **Where:** `createLikes` and `createComments`.
+- **What happens:** `userId !== senderId || userId !== receiverId` is always true, so both people are always notified, including the person who liked or commented on their own transaction.
+
+### CON-01 · GraphQL exposure settings 🟠
+- **Live evidence:**
+  - Schema browsing (introspection) works with **no session**.
+  - Misspelled fields get "Did you mean `listBankAccount`?" hints.
+  - `GET /graphql` serves the GraphQL Playground page to anyone.
+- **Assessment:** fine for local development. Must be **off in production**; graphql.org and OWASP both recommend it.
+- **Side effect:** because the Playground answers every `GET /graphql`, GraphQL queries over GET never run (POST only).
+
+### CON-02 · No query limits 🟠
+- **Live evidence:** one request with 50 aliased copies of `listBankAccount` was accepted (HTTP 200).
+- **Risk:** without depth, alias or cost limits, one request can do a lot of work.
+
+### CON-03 · Unmasked account numbers 🟠
+- **Live evidence:** `listBankAccount` returns the full `accountNumber` and `routingNumber`.
+- **Typical practice:** show only the last 4 digits.
+
+### CON-04 · `/testData` is open 🔴 if deployed
+- **Live evidence:** `GET /testData/users` returned 200 with no sign-in, and `POST /testData/seed` resets the whole database.
+- **Mitigation:** both are switched on only in `development` and `test` mode. Each environment's smoke run will check that they return 404.
+
+### CON-05 · The API address is hard-coded 🟠
+- **Where:** every state machine calls `http://localhost:${VITE_BACKEND_PORT}`, and the backend's allowed origin (CORS) is fixed to `http://localhost:${PORT}`.
+- **Impact on testing:** the app can't be pointed at dev/test/uat/prod servers without a code change. The browser must also reach the API at `localhost`, which shapes the Docker design: Cypress shares the app container's network.
+
+### CON-06 · Hard-coded session secret 🟠
+- **Where:** `backend/app.ts`: `secret: "session secret"`.
+- Session cookies also don't set `SameSite` or `Secure`.
+
+### CON-07 · Usernames may not be unique 🟡
+- **Where:** `createUser`. No uniqueness check was seen in `createUser` or the validators.
+- **Test needed:** sign up twice with the same username.
+
+### CON-08 · Cypress Cloud project ID belongs to Cypress 🟡
+- **Where:** `cypress.config.ts` has `projectId: "7s5okt"`, the upstream Cypress team's project.
+- **Fix:** replace or remove it before recording any runs to Cloud.
+
+### CON-09 · No friends management in the UI 🟡
+- **What:** the contacts API exists but nothing in the UI calls it, so the "Friends" feed only ever reflects seed data.
+- **Status:** a product question.
