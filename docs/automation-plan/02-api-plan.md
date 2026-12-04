@@ -90,15 +90,16 @@ All tests also carry `@local` for now. The tag system is in the [infrastructure 
 
 | ID | Case | Expected, and why | Actual | Match? |
 |---|---|---|---|---|
-| **API-GQL-07** ★ | **No session** | Rejected before running, with a clear auth error (e.g. `extensions.code: "UNAUTHENTICATED"`) and no internal detail. *Why:* authentication belongs before execution (graphql.org), and errors must not leak internals (OWASP). | HTTP 200, `data.listBankAccount: null`, message `TypeError: Cannot read properties of undefined (reading 'id')` | ❌ **DEF-07** |
+| **API-GQL-07** ★ | **No session**. Built as 07a (no data, nothing created: passes) and 07b (clear auth error: DEF-07) | Rejected before running, with a clear auth error (e.g. `extensions.code: "UNAUTHENTICATED"`) and no internal detail. *Why:* authentication belongs before execution (graphql.org), and errors must not leak internals (OWASP). | HTTP 200, `data.listBankAccount: null`, message `TypeError: Cannot read properties of undefined (reading 'id')` | ❌ **DEF-07** |
 | **API-GQL-08** ★ | **Invalid field** (`{ listBankAccount { id nope } }`) | Validation error naming the field, **no `data` key** (the request never ran). HTTP 200 with `Accept: application/json` (legacy) or **400** with `application/graphql-response+json`. *Why:* GraphQL over HTTP spec. | 200 / 400 as expected; message `Cannot query field "nope" on type "BankAccount".` | ✅ Matches. (The "Did you mean…?" hints are a concern: CON-01) |
 | **API-GQL-09** ★ | **Missing required arguments** (`createBankAccount(bankName:"x")`) | One validation error **for each** missing argument, no `data`, nothing created. *Why:* the arguments are `String!`. | 200 with two errors: `accountNumber` and `routingNumber` "is required, but it was not provided" | ✅ Matches |
-| **API-GQL-10** ★ | **Invalid values**: (a) wrong type in a variable (`bankName: 123`); (b) valid strings in an invalid format (`accountNumber: "x"`, `routingNumber: "1"`, `bankName: ""`) | (a) Variable error, nothing created. (b) Rejected with a clear message. *Why:* the UI requires a 9-digit routing number and 9–12 digit account number, and the server must enforce its own rules. | (a) 200, `Variable "$n" got invalid value 123; String cannot represent a non string value` ✅. (b) Not run live (it would write data); the code shows **no server validation**, so it will be accepted | (a) ✅ (b) ❌ **DEF-08** (to confirm) |
+| **API-GQL-10** ★ | **Invalid values**: (a) wrong type in a variable (`bankName: 123`); (b) valid strings in an invalid format (`accountNumber: "x"`, `routingNumber: "1"`, `bankName: ""`) | (a) Variable error, nothing created. (b) Rejected with a clear message. *Why:* the UI requires a 9-digit routing number and 9–12 digit account number, and the server must enforce its own rules. | (a) 200, `Variable "$n" got invalid value 123; String cannot represent a non string value` ✅. (b) Not run live (it would write data); the code shows **no server validation**, so it will be accepted | (a) ✅ 10a (b) ❌ 10b **DEF-08** (confirmed 2026-12-04) |
 | API-GQL-11 | Malformed request: invalid JSON, empty body, missing `query` | HTTP 400, nothing runs | To be confirmed | – |
 | API-GQL-12 (bonus ★) | **User B deletes user A's bank account by ID** | Error ("not found" or "forbidden"); A's account unchanged | Code shows no ownership check, so the delete will succeed | ❌ **DEF-03** |
 | API-GQL-13 | Delete a non-existent ID | Error, or `false` | Code returns `true` | ❌ **DEF-11** (predicted) |
 | API-GQL-14 | Content negotiation: same invalid query with each `Accept` header | 200 for `application/json`; 400 + `application/graphql-response+json` | Observed as expected | ✅ |
-| API-GQL-15 | `operationName` that doesn't match the document | Error, nothing runs | To be confirmed | – |
+| API-GQL-15 | `operationName` that doesn't match the document | Error, nothing runs | Error with no data, generic message "Unable to detect operation AST" | ✅ |
+| API-GQL-16 | Timestamp format of a new bank account (added 2026-12-04) | ISO-8601, like the seeded records | Epoch milliseconds as a string, e.g. `"1796407682535"` | ❌ **DEF-14** |
 
 ---
 
@@ -151,9 +152,9 @@ These answer "**does the whole system work**" by chaining real calls and checkin
 | API-SEC-06 | User B marks A's notification as read | Rejected | To confirm | `@security` |
 | API-SEC-07 | Session cookie flags | `HttpOnly`; `SameSite` set; `Secure` outside local | To confirm (CON-06) | `@security` |
 | API-SEC-08 | Introspection, field suggestions and Playground per environment | On locally; **off** outside local | On (CON-01) | `@security @graphql` |
-| API-SEC-09 | Query limits: depth / aliases / batch | Rejected above a limit | 50 aliases accepted (CON-02) | `@security @graphql` |
+| API-SEC-09 | Query limits: (a) batch, (b) aliases. Depth applies only to introspection (no nested types) | Rejected above a limit | (a) batch refused ✅ (b) 100 aliases accepted (CON-02) | `@security @graphql`; 09b `@known-defect` |
 | API-SEC-10 | `/testData/*` exposure | 404 outside local and test | Open locally (CON-04) | `@security @smoke` |
-| API-SEC-11 | Errors don't leak stack traces or internal messages | Generic messages | Leaks (DEF-07) | `@security` |
+| API-SEC-11 | Errors don't leak stack traces or internal messages: (a) validation and sign-in errors, (b) GraphQL execution error, (c) malformed JSON | Generic messages | (a) clean ✅ (b) leaks (DEF-07) (c) HTML stack trace with file paths (DEF-15) | `@security`; 11b, 11c `@known-defect` |
 | API-SEC-12 | Logged-out cookie can't be reused | 401 | To confirm | `@security` |
 
 **Evidence for the bonus "security / reliability note":** the live observations in [defects-and-concerns.md](../defects/defects-and-concerns.md) (DEF-02, DEF-07, CON-01–04), each backed by the test that proves it.
