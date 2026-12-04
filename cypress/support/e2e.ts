@@ -1,6 +1,8 @@
 // @ts-check
 import "@cypress/code-coverage/support";
 import "./commands";
+import "./ui";
+import "cypress-axe";
 import { isMobile } from "./utils";
 
 // Tag filtering (@cypress/grep). Loaded with require: see cypress/grep-tags.d.ts for why.
