@@ -4,7 +4,10 @@ This is the **minimum** that must be delivered. Everything here is **mandatory**
 
 Each line names the planned test(s) that satisfy it, so nothing can be missed. Tick a box when its test is written **and passing, or failing for a logged defect**.
 
-**Status (2026-12-04):** Part 2 is complete, bonus items included. Part 3 and the API end-to-end runs, Docker, GitHub Actions and sharding are not started.
+**Status (2026-12-04):**
+- Part 2 is complete, bonus items included.
+- Part 3 is complete, bonus items included, except the shuffled-order run, which comes with GitHub Actions.
+- Not started: the API end-to-end runs, Docker, GitHub Actions and sharding.
 
 ---
 
@@ -37,27 +40,29 @@ Each line names the planned test(s) that satisfy it, so nothing can be missed. T
 ## Part 3 · UI tests (in Cypress)
 
 ### Required
-- [ ] **Core journey**: sign in → add bank account **through the UI** → send a payment to another user → verify where the app shows it (Mine feed, transaction detail, drawer balance). → **UI-CORE-01**
-- [ ] **Failed sign-in** → **UI-AUTH-01**
-- [ ] **Session reuse with `cy.session`** → **UI-AUTH-02** (used by every non-auth UI test)
-- [ ] **GraphQL network control** with `cy.intercept` on `/graphql`, saying what the UI *should* do in each case:
-  - [ ] Alias by operation name + assert what the UI sent → **UI-GQL-01**
-  - [ ] Forced GraphQL error (200 + `errors` array) + assert what the UI shows → **UI-GQL-02** (DEF-10)
-  - [ ] Forced network failure + assert what the UI shows → **UI-GQL-03** (DEF-10)
-- [ ] **Cross-layer check** → **UI-XL-01** (UI → GraphQL); also UI-XL-02, 03, 04
-- [ ] **Stable, independent tests**:
-  - [ ] Locators are `data-test` or role-based only (lint-enforced)
-  - [ ] Retry-ability instead of fixed waits: no `cy.wait(ms)` (lint-enforced)
-  - [ ] A clear test-data strategy ([infrastructure §5](04-infrastructure.md#5-test-data-strategy))
+- [x] **Core journey**: sign in → add bank account **through the UI** → send a payment to another user → verify where the app shows it (Mine feed, transaction detail, drawer balance). → **UI-CORE-01** ([UI tests README](../../cypress/tests/ui/README.md))
+- [x] **Failed sign-in** → **UI-AUTH-01**
+- [x] **Session reuse with `cy.session`** → **UI-AUTH-02** (used by every non-auth UI test)
+- [x] **GraphQL network control** with `cy.intercept` on `/graphql`, saying what the UI *should* do in each case:
+  - [x] Alias by operation name + assert what the UI sent → **UI-GQL-01**
+  - [x] Forced GraphQL error (200 + `errors` array) + assert what the UI shows → **UI-GQL-02a/b** (DEF-10, confirmed)
+  - [x] Forced network failure + assert what the UI shows → **UI-GQL-03** (DEF-10, confirmed)
+- [x] **Cross-layer check** → **UI-XL-01** (UI → GraphQL); also UI-XL-02, 03, 04
+- [x] **Stable, independent tests**:
+  - [x] Locators are `data-test` or role-based only (lint-enforced)
+  - [x] Retry-ability instead of fixed waits: no `cy.wait(ms)` (lint-enforced)
+  - [x] A clear test-data strategy ([infrastructure §5](04-infrastructure.md#5-test-data-strategy))
   - [ ] Each test runs on its own and in any order (`it.only` check + nightly shuffled run)
-  - [ ] **README explains how data is controlled and reset**
+    - Done: `.only` is a lint error, and every passing UI test was run alone and passed (2026-12-04).
+    - Still to do: the shuffled-order run, which comes with the GitHub Actions work.
+  - [x] **README explains how data is controlled and reset** → [UI tests README §4](../../cypress/tests/ui/README.md#4-test-data-how-its-controlled-and-reset)
 
 ### Bonus (treated as mandatory)
-- [ ] **Accessibility**:
-  - [ ] Automated axe scan on a key page → **UI-A11Y-01**
-  - [ ] One keyboard-only path through a core flow → **UI-A11Y-02**
-- [ ] **Custom commands / helper layer**, and **where we stop abstracting** → [UI plan §5](03-ui-plan.md#5-helper-layer-and-where-we-stop-abstracting)
-- [ ] **Seed state through the API** (`cy.request`) so UI tests stay fast → every UI test's setup
+- [x] **Accessibility**:
+  - [x] Automated axe scan on a key page → **UI-A11Y-01a–c** (DEF-16)
+  - [x] One keyboard-only path through a core flow → **UI-A11Y-02a** (sign-in, passes); **UI-A11Y-02b** (payment, DEF-17)
+- [x] **Custom commands / helper layer**, and **where we stop abstracting** → [UI plan §5](03-ui-plan.md#5-helper-layer-and-where-we-stop-abstracting)
+- [x] **Seed state through the API** (`cy.request`) so UI tests stay fast → every UI test's setup
 
 ---
 

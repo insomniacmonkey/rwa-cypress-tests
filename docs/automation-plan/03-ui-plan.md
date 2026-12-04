@@ -1,6 +1,6 @@
 # UI Automation Plan
 
-**Status:** plan only. Nothing is built yet.
+**Status (2026-12-04):** the mandatory tests (★) are built: see the [UI tests README](../../cypress/tests/ui/README.md). The rest of §4 is next.
 **Built second:** the UI suite comes after the API suite and reuses its data helpers.
 **Scope:** every user flow in the [user flow map](../codebase-map/02-user-flows.md) **except** the items on the "kept out of the browser" list below.
 
@@ -59,8 +59,8 @@ One `beforeEach` intercept tells the three operations apart by `req.body.operati
 | ID | Test | What the UI **should** do | What we expect today | Tags |
 |---|---|---|---|---|
 | **UI-GQL-01** ★ | **Alias by operation name and check what the UI sent.** Add a bank account through `/bankaccounts/new`. | `@gqlCreateBankAccountMutation` request body has `operationName: "CreateBankAccount"`, the `mutation CreateBankAccount` document, and `variables` **exactly equal** to the typed values. The list then refreshes (`@gqlListBankAccountQuery` fires again) and shows the new account. | Should pass | `@ui @graphql @regression` |
-| **UI-GQL-02** ★ | **Forced GraphQL error:** HTTP **200** with `{ "errors": [{ "message": "…" }], "data": null }`, on (a) `ListBankAccount` when opening `/bankaccounts`, (b) `CreateBankAccount` on Save | (a) A visible error message (e.g. "Couldn't load bank accounts") with a retry, and **not** the "Get started" setup dialog. (b) An error message, and the form keeps the typed values; no "saved" state. | Errors are treated as success: (a) likely shows an empty list or opens the setup dialog; (b) silently "saves" | `@ui @graphql @edge @known-defect` (DEF-10) |
-| **UI-GQL-03** ★ | **Forced network failure:** `forceNetworkError: true` on `ListBankAccount` | A visible "can't reach the server" message with a retry; the page doesn't break | The machine goes to "failure" and nothing is shown | `@ui @graphql @edge @known-defect` (DEF-10) |
+| **UI-GQL-02** ★ | **Forced GraphQL error:** HTTP **200** with `{ "errors": [{ "message": "…" }], "data": null }`, on (a) `ListBankAccount` when opening `/bankaccounts`, (b) `CreateBankAccount` on Save | (a) A visible error message (e.g. "Couldn't load bank accounts") with a retry, and **not** the "Get started" setup dialog. (b) An error message, and the form keeps the typed values; no "saved" state. | **Confirmed:** (a) the page says "No Bank Accounts" (no setup dialog); (b) goes back to the list as if it saved. Built as UI-GQL-02a and 02b. | `@ui @graphql @edge @known-defect` (DEF-10) |
+| **UI-GQL-03** ★ | **Forced network failure:** `forceNetworkError: true` on `ListBankAccount` | A visible "can't reach the server" message with a retry; the page doesn't break | **Confirmed:** no error; the page says "No Bank Accounts" | `@ui @graphql @edge @known-defect` (DEF-10) |
 
 Each of these tests also records **what actually happened** (a screenshot plus a log note), so the defect report has evidence.
 
@@ -80,8 +80,8 @@ Applies to every test in this plan. How it's enforced is in the [infrastructure 
 
 | ID | Test | Notes | Tags |
 |---|---|---|---|
-| **UI-A11Y-01** | **Automated accessibility scan** (axe) on `/signin`, the home feed and `/transaction/new` | Uses `cypress-axe` + `axe-core` (to install when we build). Fails on *serious* and *critical* issues; lists the rest. A free alternative to paid Cypress Accessibility. | `@ui @a11y` |
-| **UI-A11Y-02** | **Keyboard-only path:** sign in, then make a payment, using only Tab / Shift+Tab / Enter / typing | Uses `cy.press(Cypress.Keyboard.Keys.TAB)` (built into recent Cypress; *confirm the API when we build*). Checks focus order and that every step can be reached without a mouse. | `@ui @a11y` |
+| **UI-A11Y-01** | **Automated accessibility scan** (axe) on `/signin`, the home feed and `/transaction/new` | Uses `cypress-axe` + `axe-core` (installed). Fails on *serious* and *critical* issues; lists the rest. A free alternative to paid Cypress Accessibility. Built as 01a–c, one per page; all three find issues (DEF-16). | `@ui @a11y @known-defect` |
+| **UI-A11Y-02** | **Keyboard-only path:** sign in, then make a payment, using only Tab / Shift+Tab / Enter / typing | Uses `cy.press(Cypress.Keyboard.Keys.TAB)` (confirmed in Cypress 16.1.1). Checks that every step can be reached without a mouse. Built as 02a (sign-in, passes) and 02b (payment: people in the list can't be reached, DEF-17). In Electron, `cy.press(Enter)` doesn't activate controls, so buttons get Space and links get the click Enter fires. | `@ui @a11y` |
 | Helpers | **Custom commands and a helper layer** | See §5 below, including where we stop abstracting | – |
 | Seeding | **Seed state through the API** | Every test in §4 starts from API-created data | – |
 

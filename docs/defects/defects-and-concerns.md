@@ -31,12 +31,14 @@ Tests for open defects assert the **correct** behavior and carry the tag `@known
 | DEF-07 | GraphQL with no session returns an internal error instead of "not signed in" | 🟠 | Live | API-GQL-07b, API-SEC-11b | Confirmed by test |
 | DEF-08 | The server accepts any bank account / routing number format | 🟠 | Live | API-GQL-10b | Confirmed by test |
 | DEF-09 | Paying more than your balance silently withdraws from your bank | 🟠 | Code | API-E2E-05 | Open |
-| DEF-10 | The UI shows no error message when GraphQL or the network fails | 🟠 | Code / Predicted | UI-GQL-02, UI-GQL-03 | Open |
+| DEF-10 | The UI shows no error message when GraphQL or the network fails | 🟠 | Live | UI-GQL-02a/b, UI-GQL-03 | Confirmed by test |
 | DEF-11 | Deleting a bank account that doesn't exist still returns `true` | 🟡 | Live | API-GQL-13 | Confirmed by test |
 | DEF-12 | A failed profile save signs the user out | 🟡 | Code | UI-G1-04 | Open |
 | DEF-13 | Like and comment notifications always go to both people | 🟡 | Code | API-REST-L03 | Open |
 | DEF-14 | New records' timestamps are epoch milliseconds; seeded records use ISO-8601 | 🟡 | Live | API-GQL-16 | Confirmed by test |
 | DEF-15 | Invalid JSON gets an HTML error page with a full stack trace and server file paths | 🟠 | Live | API-SEC-11c | Confirmed by test |
+| DEF-16 | Serious and critical accessibility issues on sign-in, home feed and new payment pages | 🟠 | Live | UI-A11Y-01a–c | Confirmed by test |
+| DEF-17 | Keyboard users can't choose who to pay | 🟠 | Live | UI-A11Y-02b | Confirmed by test |
 | CON-01 | GraphQL schema browsing, "Did you mean…?" hints and the Playground are all on | 🟠 | Live | API-SEC-08 | Open (allowed locally; test enforces it per environment) |
 | CON-02 | No limits on query size: 50 copies of one query in a single request accepted | 🟠 | Live | API-SEC-09b | Confirmed by test |
 | CON-03 | Full bank account and routing numbers returned unmasked | 🟠 | Live | API-GQL-03 | Open |
@@ -46,6 +48,7 @@ Tests for open defects assert the **correct** behavior and carry the tag `@known
 | CON-07 | Usernames may not be unique | 🟡 | Predicted | API-REST-U06 | Open |
 | CON-08 | `cypress.config.ts` still points at Cypress's own Cloud project (`projectId: "7s5okt"`) | 🟡 | Code | n/a (setup) | Open |
 | CON-09 | No way in the UI to add or remove friends | 🟡 | Code | n/a (product question) | Open |
+| CON-10 | The UI sends an undeclared `userId` variable with `CreateBankAccount` | 🟡 | Live | UI-GQL-01 | Open |
 
 ---
 
@@ -109,9 +112,13 @@ Tests for open defects assert the **correct** behavior and carry the tag `@known
 - **What happens:**
   - A failed request moves the machine to a "failure" state that shows nothing on screen.
   - A GraphQL error that arrives with HTTP 200 is treated as **success**.
-    - On the list call, the data comes back `null`, so the UI acts as if you have no bank accounts. *Predicted:* the "Get started" setup dialog opens.
+    - On the list call, the data comes back `null`, so the UI acts as if you have no bank accounts.
     - On create and delete, the error is ignored.
 - **Expected:** a visible error message and a way to retry.
+- **Confirmed by test (2026-12-04).** No error message in any of these cases:
+  - **UI-GQL-02a:** a GraphQL error on the bank account list makes `/bankaccounts` say **"No Bank Accounts"** for a user who has one. The setup dialog did **not** open there; the earlier prediction was wrong.
+  - **UI-GQL-02b:** a GraphQL error on save sends the user back to the list as if it saved, and the typed values are lost.
+  - **UI-GQL-03:** a network failure on the list also shows "No Bank Accounts". The rest of the page keeps working.
 
 ### DEF-11 · Deleting a non-existent bank account returns `true` 🟡
 - **Where:** `deleteBankAccount` always returns `true`.
@@ -136,6 +143,26 @@ Tests for open defects assert the **correct** behavior and carry the tag `@known
 - **Why it shows:** Express prints stack traces whenever `NODE_ENV` isn't `production`, and the app's own scripts run it as `development` or `test`. Production mode would hide the stack but would still answer a JSON API with an HTML page.
 - **Expected:** a short JSON error such as `{"error":"Invalid JSON"}`, with details logged on the server only.
 - **Confirmed by test (2026-12-04):** API-SEC-11c. Found while writing API-SEC-11.
+
+### DEF-16 · Accessibility issues found by axe 🟠
+- **Where:** app-wide components (feed list items, avatars, nav links, the sign-in page's link).
+- **What happens** (axe-core, serious and critical only):
+
+  | Page | Issues |
+  |---|---|
+  | `/signin` | `link-name` (1): a link with no text |
+  | `/` (home feed) | `image-alt` 🔴 (20), `aria-required-children` 🔴 (2), `color-contrast` (3), `link-name` (2), `list` (2), `listitem` (10) |
+  | `/transaction/new` | `image-alt` 🔴 (5), `link-name` (2), `list` (2) |
+
+  🔴 = critical. Minor and moderate issues (empty heading, heading order, landmarks) are logged on every run but don't fail.
+- **Expected:** no serious or critical issues on the main pages.
+- **Confirmed by test (2026-12-04):** UI-A11Y-01a–c. Each run prints the full list in the terminal.
+
+### DEF-17 · Keyboard users can't choose who to pay 🟠
+- **Where:** `src/components/UserListItem.tsx`. Each person is a plain `<li>` with an `onClick`, not a button or link, so it can't get keyboard focus.
+- **What happens:** with Tab you can reach "$ New" and the search box, but never a person in the list. A keyboard-only user can't make a payment or a request.
+- **Expected:** each person is focusable and can be chosen with Enter or Space.
+- **Confirmed by test (2026-12-04):** UI-A11Y-02b. Keyboard-only sign-in works (UI-A11Y-02a passes).
 
 ### CON-01 · GraphQL exposure settings 🟠
 - **Live evidence:**
@@ -177,3 +204,9 @@ Tests for open defects assert the **correct** behavior and carry the tag `@known
 ### CON-09 · No friends management in the UI 🟡
 - **What:** the contacts API exists but nothing in the UI calls it, so the "Friends" feed only ever reflects seed data.
 - **Status:** a product question.
+
+### CON-10 · The UI sends an undeclared GraphQL variable 🟡
+- **Where:** `bankAccountsMachine.ts` `createData` sends `variables: { userId, bankName, accountNumber, routingNumber }`. The `CreateBankAccount` mutation doesn't declare `$userId`.
+- **What happens:** the server silently ignores it and uses the signed-in user, which is the safe behavior. But the client code suggests someone expected `userId` to decide ownership.
+- **Expected:** the client sends only declared variables. Confirm the server never starts honouring a client-supplied owner.
+- **Found by:** UI-GQL-01 (2026-12-04), which checks the request carries exactly these values.
