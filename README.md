@@ -1,3 +1,80 @@
+# Cypress test suite: GraphQL API + UI
+
+A risk-based Cypress regression suite for this payments app: **27 API tests** and **16 UI tests** in one runner and one config. The app's original tests were removed; every test here is new.
+
+| Read this                                                                                       | For                                                                         |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [Test strategy (one page)](docs/STRATEGY.md)                                                    | Questions, priorities and layering, out of scope, risks                     |
+| [Defects and concerns](docs/defects/defects-and-concerns.md)                                    | What's wrong with the app, with evidence; most items are proven by a test   |
+| [AI log](docs/AI-LOG.md) and [Prompt Log](Prompt%20Log/)                                        | How AI was used, what it got wrong, what changed                            |
+| [API tests README](cypress/tests/api/README.md) · [UI tests README](cypress/tests/ui/README.md) | Details, the schema contract, and **how test data is controlled and reset** |
+| [Requirements checklist](docs/automation-plan/01-mandatory-baseline.md)                         | Each brief item mapped to its test                                          |
+
+## ▶️ Run it (5 commands)
+
+Use Node **22.20.0** (see `.node-version`) and **Yarn Classic (v1)**; `npm install` won't work.
+
+```bash
+yarn install                                   # 1. install
+yarn dev                                       # 2. start the app (keep this terminal open: web :3000, API :3001)
+yarn test:api                                  # 3. API tests   (new terminal) → 18 pass, 9 pending
+yarn test:ui                                   # 4. UI tests                    → 9 pass, 7 pending
+INCLUDE_KNOWN_DEFECTS=true yarn cypress:run    # 5. everything, including the tests that prove open bugs
+```
+
+**Pending is expected.** The 16 _pending_ tests are tagged `@known-defect`. Each one asserts the **correct** behavior and fails today because of a logged bug, so normal runs skip them. Command 5 runs them, and they fail on purpose, each on its bug.
+
+### Every other way to run it
+
+| I want to…                                            | Command                                                                                                                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Watch the tests run in the Cypress app                | `yarn cypress:open` → **E2E Testing** → pick a spec                                                                                                    |
+| Run all API + UI tests (normal run)                   | `yarn cypress:run`                                                                                                                                     |
+| Run one spec file                                     | `yarn cypress:run --spec cypress/tests/ui/core/core-journey.spec.ts`                                                                                   |
+| Run one test by its ID                                | `yarn cypress:run --expose grep="UI-CORE-01"`                                                                                                          |
+| Run a set by tag                                      | `TAGS=@smoke yarn cypress:run` (also `@critical`, `@regression`, `@security`, `@edge`, `@contract`, `@crosslayer`, `@a11y`, `@graphql`, `@ui`, `@api`) |
+| Combine tags                                          | `TAGS="@security+@graphql"` (AND) · `TAGS="@smoke @critical"` (OR) · `TAGS="@ui+-@a11y"` (exclude)                                                     |
+| Run only the open-bug tests                           | `INCLUDE_KNOWN_DEFECTS=true TAGS=@known-defect yarn cypress:run`                                                                                       |
+| Pick an environment (only `local` is set up today)    | `TEST_ENV=local yarn cypress:run`                                                                                                                      |
+| Lint the tests (locators, no fixed waits, no `.only`) | `npx eslint cypress/tests`                                                                                                                             |
+| Type-check the tests                                  | `npx tsc -p cypress/tsconfig.json --noEmit`                                                                                                            |
+| See the seeded users (password `s3cret`)              | `yarn list:dev:users` (the tests don't need them; each test makes its own users)                                                                       |
+| Reset the local database after runs                   | `git checkout data/database.json`, then restart `yarn dev` (the API keeps data in memory)                                                              |
+
+The first line of every run prints the environment and the tags actually used, for example `[test env] local · tags "@smoke+@local+-@known-defect"`.
+
+## ✂️ What I cut, and what I'd do next
+
+Built in about 2 hours 20 minutes. Everything in the brief's Parts 2 and 3 is done, bonus items included ([checklist](docs/automation-plan/01-mandatory-baseline.md)). Cut because of the time limit:
+
+1. **CI and PR checks.** I didn't get time to set up the GitHub Actions workflow, so **pull requests have no automated checks yet**. The plan is in [infrastructure §6](docs/automation-plan/04-infrastructure.md#6-github-actions) and below.
+2. **Shuffled-order run.** Each test was run alone and passes. A random-order run belongs in the nightly CI job.
+3. **AI-driven manual walkthrough.** With more time, I'd have an AI agent walk through every test's flow by hand in a real browser, recording and screenshotting each step, to manually verify that what each test checks matches what a person sees on screen.
+4. **More API coverage:** the REST suite, **end-to-end money flows** (request → accept, request → reject, overspending: DEF-01 and DEF-09 are still from code review only), and the rest of the security suite (API-SEC-02 to 07, 12).
+5. **The rest of the UI plan:** sign-up, feeds and filters, requests, likes and comments, profile, navigation (listed in [the UI plan](docs/automation-plan/03-ui-plan.md)).
+6. **Docker:** one-command local runs, and one app instance per CI shard, since the database is a shared JSON file.
+7. **Chrome runs:** `--browser chrome` fails to start in my setup, so the keyboard tests can't check the Enter key directly (see [UI README §7](cypress/tests/ui/README.md#7-keyboard-testing-note)).
+
+## 🚦 CI and the quality gate (planned)
+
+- **On every pull request** (GitHub Actions):
+  - lint and type-check
+  - `@smoke` API + UI
+  - the full API suite
+- **On merge to main:** the full API + UI regression, sharded across parallel jobs.
+- **Nightly:** everything, in a shuffled order, plus the `@known-defect` run.
+- **Manual "Run workflow" button** with inputs for the environment, the tags and the number of shards.
+
+**Quality gate:**
+
+- **Blocks a merge:** any failing test that isn't `@known-defect`, a lint error, or a schema contract break (API-GQL-01).
+- **Doesn't block:** `@known-defect` tests. They're reported in the job summary, so a fixed bug shows up as "now passing, remove the tag".
+- **Keep:** screenshots and the JUnit report from failed runs, as job artifacts.
+
+---
+
+_Below: the original Real World App README._
+
 <p align="center">
   <!-- We use two SVGs here so that this displays correctly
     on Github. This might not look right in other Markdown previewers. -->
@@ -142,12 +219,12 @@ yarn cypress:open
 
 ## Tests
 
-| Type      | Location                                 |
-| --------- | ---------------------------------------- |
-| api       | [cypress/tests/api](./cypress/tests/api) |
-| ui        | [cypress/tests/ui](./cypress/tests/ui)   |
-| component | [src/(next to component)](./src)         |
-| unit      | [`src/__tests__`](./src/__tests__)       |
+| Type      | Location                                                                                            |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| api       | [cypress/tests/api](./cypress/tests/api): see the [API tests README](./cypress/tests/api/README.md) |
+| ui        | [cypress/tests/ui](./cypress/tests/ui): see the [UI tests README](./cypress/tests/ui/README.md)     |
+| component | [src/(next to component)](./src)                                                                    |
+| unit      | [`src/__tests__`](./src/__tests__)                                                                  |
 
 ## Database
 

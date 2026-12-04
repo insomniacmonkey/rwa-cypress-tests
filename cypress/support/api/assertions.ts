@@ -52,7 +52,10 @@ type Expectations = {
   isDeleted?: boolean;
 };
 
-export const expectBankAccount = (account: Record<string, unknown>, expected: Expectations = {}) => {
+export const expectBankAccount = (
+  account: Record<string, unknown>,
+  expected: Expectations = {}
+) => {
   expect(account, "bank account").to.be.an("object");
   expect(Object.keys(account).sort(), "only the fields that were requested").to.deep.equal(
     BANK_ACCOUNT_KEYS

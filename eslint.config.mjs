@@ -35,4 +35,21 @@ export default defineConfig([
       globals: globals.node,
     },
   },
+  {
+    // Test stability rules for the automated tests (see docs/automation-plan/03-ui-plan.md §2).
+    files: ['cypress/tests/**/*.ts'],
+    rules: {
+      // Locators: data-test attributes (cy.getBySel) or role (cy.getByRole) only.
+      'cypress/require-data-selectors': 'error',
+      // No fixed waits: wait on network aliases and retrying assertions instead.
+      'cypress/no-unnecessary-waiting': 'error',
+      // A focused test (it.only / describe.only) must never be committed.
+      'no-restricted-properties': [
+        'error',
+        { object: 'it', property: 'only', message: 'Remove .only before committing.' },
+        { object: 'describe', property: 'only', message: 'Remove .only before committing.' },
+        { object: 'context', property: 'only', message: 'Remove .only before committing.' },
+      ],
+    },
+  },
 ])

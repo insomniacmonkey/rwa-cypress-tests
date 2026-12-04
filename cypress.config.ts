@@ -74,6 +74,8 @@ export default defineConfig({
     supportFile: "cypress/support/e2e.ts",
     viewportHeight: 1000,
     viewportWidth: 1280,
+    // The app has a fixed top bar; scrolling elements to the top hides them under it.
+    scrollBehavior: "center",
     experimentalRunAllSpecs: true,
     experimentalStudio: true,
     setupNodeEvents(on, config) {
@@ -95,6 +97,11 @@ export default defineConfig({
 
       on("task", {
         ...graphqlSchemaTasks,
+        // Print a line in the terminal running Cypress (used for accessibility reports).
+        log(message: string) {
+          console.log(message);
+          return null;
+        },
         async "db:seed"() {
           // seed database with test data
           const { data } = await axios.post(`${testDataApiEndpoint}/seed`);
