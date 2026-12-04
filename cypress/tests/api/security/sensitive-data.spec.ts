@@ -16,42 +16,48 @@ import { api, assertions } from "../../../support/api";
  * leaks, and it keeps passing endpoints honest (e.g. /users/profile/:username).
  * Note: GET /testData/users also returns hashes; that route is test-only (API-SEC-10).
  */
-describe("Security · sensitive data in responses", { tags: ["@api", "@security", "@rest", "@local"] }, () => {
-  it(
-    "API-SEC-01 · no response includes a password hash",
-    { tags: ["@critical", "@known-defect"] },
-    () => {
-      const leaks: string[] = [];
-      const check = (label: string) => (resp: Cypress.Response<unknown>) => {
-        expect(resp.status, `${label} succeeded`).to.be.within(200, 299);
-        const paths = assertions.findKeyPaths(resp.body, "password");
-        if (paths.length) leaks.push(`${label}: ${paths.length} (e.g. ${paths[0]})`);
-      };
+describe(
+  "Security · sensitive data in responses",
+  { tags: ["@api", "@security", "@rest", "@local"] },
+  () => {
+    it(
+      "API-SEC-01 · no response includes a password hash",
+      { tags: ["@critical", "@known-defect"] },
+      () => {
+        const leaks: string[] = [];
+        const check = (label: string) => (resp: Cypress.Response<unknown>) => {
+          expect(resp.status, `${label} succeeded`).to.be.within(200, 299);
+          const paths = assertions.findKeyPaths(resp.body, "password");
+          if (paths.length) leaks.push(`${label}: ${paths.length} (e.g. ${paths[0]})`);
+        };
 
-      // Someone else to find in the list and search.
-      api.createUser().then((other) => {
-        const me = api.buildUser();
+        // Someone else to find in the list and search.
+        api.createUser().then((other) => {
+          const me = api.buildUser();
 
-        api.signUp(me).then((resp) => {
-          check("POST /users (sign-up)")(resp);
-          const myId = resp.body.user.id;
+          api.signUp(me).then((resp) => {
+            check("POST /users (sign-up)")(resp);
+            const myId = resp.body.user.id;
 
-          api.signInAs(me).then(check("POST /login"));
-          api.rest("GET", "/checkAuth").then(check("GET /checkAuth"));
-          api.rest("GET", `/users/${myId}`).then(check("GET /users/:ownId"));
-          api.rest("GET", "/users").then(check("GET /users"));
-          api
-            .rest("GET", "/users/search", { qs: { q: other.username } })
-            .then(check("GET /users/search"));
-          api
-            .rest("GET", `/users/profile/${other.username}`)
-            .then(check("GET /users/profile/:username"));
+            api.signInAs(me).then(check("POST /login"));
+            api.rest("GET", "/checkAuth").then(check("GET /checkAuth"));
+            api.rest("GET", `/users/${myId}`).then(check("GET /users/:ownId"));
+            api.rest("GET", "/users").then(check("GET /users"));
+            api
+              .rest("GET", "/users/search", { qs: { q: other.username } })
+              .then(check("GET /users/search"));
+            api
+              .rest("GET", `/users/profile/${other.username}`)
+              .then(check("GET /users/profile/:username"));
+          });
         });
-      });
 
-      cy.then(() => {
-        expect(leaks, `endpoints returning password hashes:\n${leaks.join("\n")}`).to.deep.equal([]);
-      });
-    }
-  );
-});
+        cy.then(() => {
+          expect(leaks, `endpoints returning password hashes:\n${leaks.join("\n")}`).to.deep.equal(
+            []
+          );
+        });
+      }
+    );
+  }
+);

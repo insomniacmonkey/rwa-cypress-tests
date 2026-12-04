@@ -13,21 +13,27 @@ import { api } from "../../../support/api";
  *
  * SAFETY: this test only READS. It never calls POST /testData/seed.
  */
-describe("Security · test-data endpoint", { tags: ["@api", "@security", "@rest", "@local"] }, () => {
-  it(
-    "API-SEC-10 · /testData is reachable only where the environment allows data resets",
-    { tags: ["@smoke"] },
-    () => {
-      const allowed = api.hasCapability("canResetData");
-      api.signOut();
-      api.rest("GET", "/testData/users").then(({ status }) => {
-        if (allowed) {
-          cy.log("Reachable with no session. Allowed here; must be 404 in shared environments (CON-04).");
-          expect(status, "reachable where allowed").to.eq(200);
-        } else {
-          expect(status, "not deployed in this environment").to.eq(404);
-        }
-      });
-    }
-  );
-});
+describe(
+  "Security · test-data endpoint",
+  { tags: ["@api", "@security", "@rest", "@local"] },
+  () => {
+    it(
+      "API-SEC-10 · /testData is reachable only where the environment allows data resets",
+      { tags: ["@smoke"] },
+      () => {
+        const allowed = api.hasCapability("canResetData");
+        api.signOut();
+        api.rest("GET", "/testData/users").then(({ status }) => {
+          if (allowed) {
+            cy.log(
+              "Reachable with no session. Allowed here; must be 404 in shared environments (CON-04)."
+            );
+            expect(status, "reachable where allowed").to.eq(200);
+          } else {
+            expect(status, "not deployed in this environment").to.eq(404);
+          }
+        });
+      }
+    );
+  }
+);

@@ -71,12 +71,16 @@ describe(
 
       // EXPECTED: batching (a JSON array of operations) is either refused or capped.
       // ACTUAL: refused with 400 "Missing query" (graphql-http doesn't batch). Matches.
-      it("API-SEC-09a · batched operations in one request are refused", { tags: ["@regression"] }, () => {
-        const batch = Array.from({ length: 10 }, () => ({ query: LIST_BANK_ACCOUNT }));
-        api
-          .rest("POST", "/graphql", { body: batch, headers: { Accept: "application/json" } })
-          .then(({ status }) => expect(status, "batch refused").to.be.within(400, 499));
-      });
+      it(
+        "API-SEC-09a · batched operations in one request are refused",
+        { tags: ["@regression"] },
+        () => {
+          const batch = Array.from({ length: 10 }, () => ({ query: LIST_BANK_ACCOUNT }));
+          api
+            .rest("POST", "/graphql", { body: batch, headers: { Accept: "application/json" } })
+            .then(({ status }) => expect(status, "batch refused").to.be.within(400, 499));
+        }
+      );
 
       // EXPECTED: a request with an excessive number of aliased fields is rejected before
       // execution (an alias or cost limit). 100 is far above anything the app sends (1).
@@ -86,11 +90,13 @@ describe(
         { tags: ["@known-defect"] },
         () => {
           const fields = Array.from({ length: 100 }, (_, i) => `a${i}: listBankAccount { id }`);
-          api.gql({ query: `query AliasFlood { ${fields.join(" ")} }` }).then(({ status, body }) => {
-            cy.log(`status ${status}; data returned: ${Boolean(body.data)}`);
-            expect(body, "rejected before execution: no data").not.to.have.property("data");
-            expect(body.errors, "a limit error").to.be.an("array").and.not.be.empty;
-          });
+          api
+            .gql({ query: `query AliasFlood { ${fields.join(" ")} }` })
+            .then(({ status, body }) => {
+              cy.log(`status ${status}; data returned: ${Boolean(body.data)}`);
+              expect(body, "rejected before execution: no data").not.to.have.property("data");
+              expect(body.errors, "a limit error").to.be.an("array").and.not.be.empty;
+            });
         }
       );
     });

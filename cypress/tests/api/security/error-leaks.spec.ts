@@ -33,13 +33,15 @@ describe("Security · error responses", { tags: ["@api", "@security", "@local"] 
         expectNoInternals("REST validation error", body);
       });
       api.signOut();
-      api.rest("POST", "/login", { body: { username: "nobody", password: "wrong" } }).then(
-        ({ status, body }) => {
+      api
+        .rest("POST", "/login", { body: { username: "nobody", password: "wrong" } })
+        .then(({ status, body }) => {
           expect(status, "wrong sign-in is 401").to.eq(401);
           expectNoInternals("failed sign-in", body);
-        }
-      );
-      api.rest("GET", "/checkAuth").then(({ body }) => expectNoInternals("no session (REST)", body));
+        });
+      api
+        .rest("GET", "/checkAuth")
+        .then(({ body }) => expectNoInternals("no session (REST)", body));
     }
   );
 
